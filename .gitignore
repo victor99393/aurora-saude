@@ -21,3 +21,16 @@ static/uploads/evolucao/*
 *.key
 
 upload.py
+
+.env
+.env.*
+!.env.example
+*firebase-adminsdk*.json
+firebase_credentials.json
+*.pem
+*.key
+venv/
+.venv/
+__pycache__/
+*.pyc
+upload.py
