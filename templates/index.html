@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<div class="home-grid">
+<section class="hero">
+  <p class="eyebrow">Aurora · Projeto acadêmico</p>
+  <h1>Saúde em perspectiva.</h1>
+  <p>Conheça os recursos de registro e consulta de informações de saúde em uma plataforma organizada.</p>
+  <a class="hero-link" href="{{ url_for('public.sobre') }}">Conheça o projeto →</a>
+</section>
+
+<section class="card calculadora" id="calculadora">
+  <p class="eyebrow">Ferramenta educacional · 18+</p><h2>Calculadora Rápida</h2><p class="aviso">Estimativas para adultos; use dados fictícios em demonstrações escolares.</p>
+  <form method="post" action="{{ url_for('public.calcular') }}" class="grade-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Peso (kg)
+      <input name="peso" inputmode="decimal" placeholder="70" value="{{ valores.get('peso', '') }}" required></label>
+    <label>Altura (m)
+      <input name="altura" inputmode="decimal" placeholder="1.75" value="{{ valores.get('altura', '') }}" required></label>
+    <label>Idade
+      <input name="idade" type="number" min="18" max="120" placeholder="30" value="{{ valores.get('idade', '') }}" required></label>
+    <label>Sexo
+      <select name="sexo" required>
+        <option value="1" {{ 'selected' if valores.get('sexo') == '1' }}>Masculino</option>
+        <option value="0" {{ 'selected' if valores.get('sexo') == '0' }}>Feminino</option>
+      </select></label>
+    <button class="btn" type="submit">Calcular IMC e Gordura</button>
+  </form>
+
+  {% if resultado %}
+  <div class="resultado" aria-live="polite">
+    <div><span>IMC</span><strong>{{ resultado.imc }}</strong><small>{{ resultado.classificacao_imc }}</small></div>
+    <div><span>% de gordura (Deurenberg)</span>
+      <strong>{{ resultado.percentual_gordura if resultado.percentual_gordura is not none else '—' }}{{ '%' if resultado.percentual_gordura is not none }}</strong>
+      <small>{{ resultado.classificacao_gordura }}</small></div>
+    <div><span>Faixa de peso ideal</span><strong>{{ resultado.peso_ideal_min }}–{{ resultado.peso_ideal_max }} kg</strong><small>IMC 18,5 a 24,9</small></div>
+  </div>
+  <p class="aviso">Estimativa educacional para adultos. Este resultado não é salvo e não substitui avaliação profissional.</p>
+  {% endif %}
+</section>
+</div>
+
+<section class="cards-3">
+  <article class="card"><span class="feature-number">01</span><h3>Cálculos científicos</h3><p>IMC (OMS) e percentual de gordura pela fórmula de Deurenberg.</p></article>
+  <article class="card"><span class="feature-number">02</span><h3>Histórico e metas</h3><p>Consulte registros e metas cadastradas em um painel privado.</p></article>
+  <article class="card"><span class="feature-number">03</span><h3>Evolução fotográfica</h3><p>Uma foto por medição, em uma linha do tempo só sua.</p></article>
+</section>
+{% endblock %}

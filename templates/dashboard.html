@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block titulo %}Meu Painel — Portal Saúde &amp; Bem-Estar{% endblock %}
+{% block head %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>{% endblock %}
+{% block conteudo %}
+<div class="page-heading"><p class="eyebrow">Área privada / visão geral</p><h1 class="saudacao">Olá, {{ usuario.nome }}</h1><p>Registros de demonstração para adultos. Use dados e imagens fictícios na atividade escolar.</p></div>
+
+<section class="resumo">
+  <div class="card stat"><span>Peso atual</span><strong>{{ ultimo.peso ~ ' kg' if ultimo else '—' }}</strong></div>
+  <div class="card stat"><span>IMC</span><strong>{{ ultimo.imc if ultimo else '—' }}</strong><small>{{ ultimo.classificacao_imc if ultimo else '' }}</small></div>
+  <div class="card stat"><span>% de gordura</span>
+    <strong>{{ (ultimo.percentual_gordura ~ '%') if ultimo and ultimo.percentual_gordura is not none else '—' }}</strong>
+    <small>{{ ultimo.classificacao_gordura if ultimo else '' }}</small></div>
+  <div class="card stat"><span>Peso ideal (IMC normal)</span><strong>{{ peso_ideal[0] }}–{{ peso_ideal[1] }} kg</strong><small>para {{ usuario.altura }} m</small></div>
+</section>
+
+<section class="card">
+  <h2>Bloco 1: Registrar Nova Medição e Foto Corporal</h2>
+  <p class="aviso">Os cálculos de IMC e Percentual de Gordura (Deurenberg) são processados automaticamente pelo servidor, com a idade, o sexo e a altura do seu perfil.</p>
+  <form method="post" action="{{ url_for('user.historico_novo') }}" enctype="multipart/form-data" class="form-medicao">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div>
+      <label>Peso Atual (kg) *<input name="peso" inputmode="decimal" placeholder="70.5" required></label>
+      <label>Periodicidade *
+        <select name="periodicidade" required>
+          {% for chave, nome in PERIODICIDADES.items() %}<option value="{{ chave }}" {{ 'selected' if chave == 'mensal' }}>{{ nome }}</option>{% endfor %}
+        </select></label>
+    </div>
+    <div>
+      <label>Foto Corporal da Medição * (JPG, PNG ou WEBP, até 4 MB)
+        <input type="file" name="foto" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" required></label>
+      <label>Observações<textarea name="observacoes" rows="3" maxlength="300" placeholder="Observação sobre o registro"></textarea></label>
+    </div>
+    <div class="direita"><button class="btn" type="submit">Salvar Medição e Foto</button></div>
+  </form>
+</section>
+
+<section class="grade-2">
+  <article class="card">
+    <div class="cabecalho">
+      <div><h2>Bloco 2: Gráfico de Evolução Corporal Cruzado com Metas</h2>
+        <p class="aviso">Variação de peso e gordura em relação às suas metas ativas.</p></div>
+      <div class="filtros" id="filtro-periodo" role="group" aria-label="Periodicidade">
+        <button type="button" data-p="todos" class="ativo" aria-pressed="true">Todos</button>
+        {% for chave, nome in PERIODICIDADES.items() %}<button type="button" data-p="{{ chave }}" aria-pressed="false">{{ nome }}</button>{% endfor %}
+      </div>
+    </div>
+    <div class="grafico"><canvas id="grafico-evolucao" aria-label="Gráfico de evolução de peso e gordura" role="img"></canvas></div>
+    <p class="aviso" id="grafico-vazio" hidden>Registre uma medição para ver o gráfico.</p>
+  </article>
+
+  <aside class="card">
+    <h2>Minhas Metas de Saúde</h2>
+    <form method="post" action="{{ url_for('user.metas_nova') }}" class="form-meta">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input name="titulo" placeholder="Nova meta..." maxlength="120" required aria-label="Título da meta">
+      <select name="tipo" aria-label="Tipo da meta"><option value="peso">Peso (kg)</option><option value="gordura">% Gordura</option></select>
+      <input name="valor_alvo" inputmode="decimal" placeholder="Valor alvo" required aria-label="Valor alvo">
+      <input type="date" name="prazo" aria-label="Prazo">
+      <button class="btn pequeno" type="submit">+ Adicionar</button>
+    </form>
+    <ul class="metas">
+      {% for m in metas %}
+      <li>
+        <form method="post" action="{{ url_for('user.metas_alternar', meta_id=m.meta_id) }}" class="meta-linha">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="checkbox" {{ 'checked' if m.concluida }} onchange="this.form.submit()" aria-label="Meta concluída">
+          <span class="{{ 'feita' if m.concluida }}">{{ m.titulo }}</span>
+        </form>
+        <small>Alvo: {{ m.valor_alvo }}{{ ' kg' if m.tipo == 'peso' else '%' }}{{ ' · prazo ' ~ m.prazo_br if m.prazo_br }} — {{ m.progresso }}% concluído</small>
+        <div class="barra"><div style="width: {{ m.progresso }}%"></div></div>
+        <form method="post" action="{{ url_for('user.metas_excluir', meta_id=m.meta_id) }}" onsubmit="return confirm('Excluir esta meta?')">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="link-perigo" type="submit">Excluir</button>
+        </form>
+      </li>
+      {% else %}<li class="aviso">Nenhuma meta cadastrada.</li>{% endfor %}
+    </ul>
+  </aside>
+</section>
+
+<section class="card">
+  <h2>Bloco 3: Linha do Tempo Fotográfica (Vinculada às Medições)</h2>
+  <p class="aviso">Consulte as imagens e informações associadas a cada registro.</p>
+  <div class="barra-filtros">
+    <input type="search" id="busca" placeholder="Buscar por observação ou data" aria-label="Buscar">
+    <select id="ordem" aria-label="Ordenar"><option value="desc">Ordenar: Mais recentes</option><option value="asc">Ordenar: Mais antigos</option></select>
+    <select id="filtro-tl" aria-label="Periodicidade"><option value="todos">Periodicidade: Todas</option>
+      {% for chave, nome in PERIODICIDADES.items() %}<option value="{{ chave }}">{{ nome }}</option>{% endfor %}</select>
+  </div>
+  <div class="timeline" id="timeline">
+    {% for r in timeline %}
+    <article class="item" data-p="{{ r.periodicidade }}" data-ordem="{{ r.data_registro }}"
+             data-busca="{{ (r.observacoes ~ ' ' ~ r.data_br)|lower }}">
+      <img src="{{ foto_url(r.url_foto) }}" alt="Foto da medição de {{ r.data_br }}" loading="lazy"
+           onerror="this.onerror=null;this.src='{{ url_for('static', filename='images/default_avatar.png') }}'">
+      <div class="linha"><span class="selo">{{ r.periodicidade_nome }}</span><time>{{ r.data_br }}</time></div>
+      <p><strong>Peso:</strong> {{ r.peso }} kg<br>
+         <strong>IMC:</strong> {{ r.imc }} ({{ r.classificacao_imc }})<br>
+         <strong>% Gordura:</strong> {{ r.percentual_gordura if r.percentual_gordura is not none else '—' }}{{ '%' if r.percentual_gordura is not none }} ({{ r.classificacao_gordura }})</p>
+      {% if r.observacoes %}<p class="obs">{{ r.observacoes }}</p>{% endif %}
+    </article>
+    {% else %}<p class="aviso">Nenhum registro ainda. Salve sua primeira medição com foto no Bloco 1.</p>{% endfor %}
+  </div>
+</section>
+
+<script type="application/json" id="dados-grafico">{{ dados_grafico|tojson }}</script>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/charts.js') }}"></script>{% endblock %}

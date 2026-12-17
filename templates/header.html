@@ -1,0 +1,26 @@
+{% set ep = request.endpoint or '' %}
+<header class="navbar">
+  <div class="nav-inner">
+    <a class="brand" href="{{ url_for('public.index') }}">
+      <img src="{{ url_for('static', filename='images/logo.png') }}" alt="" width="42" height="42">
+      <span><strong>Aurora Saúde</strong><small>Portal Saúde &amp; Bem-Estar</small></span>
+    </a>
+    <nav aria-label="Menu principal">
+      {% for endpoint, rotulo in [('public.index', 'Início'), ('public.sobre', 'Sobre')] %}
+        <a href="{{ url_for(endpoint) }}" class="{{ 'ativo' if ep == endpoint }}">{{ rotulo }}</a>
+      {% endfor %}
+      {% if logado %}
+        {% for endpoint, rotulo in [('user.dashboard','Meu Painel'), ('user.perfil','Perfil')] %}
+          <a href="{{ url_for(endpoint) }}" class="{{ 'ativo' if ep == endpoint }}">{{ rotulo }}</a>
+        {% endfor %}
+        {% if sessao_role == 'admin' %}<a href="{{ url_for('admin.dashboard') }}" class="{{ 'ativo' if ep.startswith('admin.') }}">Admin</a>{% endif %}
+        <form method="post" action="{{ url_for('auth.logout') }}" class="logout-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="logout-btn" type="submit">Sair</button>
+        </form>
+      {% else %}
+        <a href="{{ url_for('auth.login') }}" class="{{ 'ativo' if ep == 'auth.login' }}">Entrar</a>
+        <a href="{{ url_for('auth.register') }}" class="btn-borda">Cadastrar</a>
+      {% endif %}
+    </nav>
+  </div>
+</header>

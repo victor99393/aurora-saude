@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block titulo %}Sobre — Portal Saúde &amp; Bem-Estar{% endblock %}
+{% block conteudo %}
+<section class="card centro"><p class="eyebrow">Conheça a Aurora</p>
+  <h1>Sobre o Portal Saúde &amp; Bem-Estar</h1>
+  <p class="destaque">Democratizar o acompanhamento de saúde preventiva, composição corporal e metas pessoais com base científica.</p>
+  <p class="aviso">Projeto acadêmico de demonstração para adultos; não substitui avaliação profissional.</p>
+</section>
+
+<section class="cards-3">
+  <article class="card"><h3>Cálculos Científicos (IMC &amp; Deurenberg)</h3>
+    <p>Métricas corporais baseadas em fórmulas validadas academicamente.</p></article>
+  <article class="card"><h3>Histórico &amp; Metas Personalizadas</h3>
+    <p>Consulta de registros e gerenciamento de metas cadastradas.</p></article>
+  <article class="card"><h3>Evolução Fotográfica Cronológica</h3>
+    <p>Organização de imagens vinculadas a registros, com acesso restrito.</p></article>
+</section>
+
+<section class="card">
+  <h2 class="centro">Equipe Desenvolvedora &amp; Tecnologias</h2>
+  <div class="equipe">
+    <div>
+      <p class="pessoa"><img src="{{ url_for('static', filename='images/default_avatar.png') }}" alt="" width="40" height="40"> <span><strong>Maykol Silva</strong> — Full-Stack Python/Flask</span></p>
+      <p class="pessoa"><img src="{{ url_for('static', filename='images/default_avatar.png') }}" alt="" width="40" height="40"> <span><strong>Equipe Acadêmica</strong> — Arquitetura &amp; Cloud Firestore</span></p>
+    </div>
+    <div class="tags"><span>Python / Flask</span><span>Firebase Firestore</span><span>Jinja2</span><span>Chart.js</span></div>
+  </div>
+</section>
+{% endblock %}
