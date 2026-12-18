@@ -9,7 +9,6 @@ A inicialização é preguiçosa: importar o módulo não exige credenciais.
 import base64
 import json
 import os
-from pathlib import Path
 from threading import RLock
 
 from config import settings
@@ -24,24 +23,54 @@ _db = None
 _db_lock = RLock()
 
 
+class ConfiguracaoFirebaseInvalida(RuntimeError):
+    """A mensagem contém apenas a etapa, nunca partes da credencial."""
+
+
+def _decodificar(bruto):
+    valor = bruto.strip().lstrip("\ufeff").strip()
+    # Aceitar também o formato copiado de uma linha do .env.
+    if valor.startswith("FIREBASE_CREDENTIALS_JSON="):
+        valor = valor.partition("=")[2].strip()
+    if len(valor) >= 2 and valor[0] == valor[-1] == "'":
+        valor = valor[1:-1].strip()
+    try:
+        if valor.startswith('"') and valor.endswith('"'):
+            try:
+                valor = json.loads(valor)
+            except json.JSONDecodeError:
+                valor = valor[1:-1]
+            valor = valor.strip()
+        if not valor.startswith("{"):
+            valor = base64.b64decode("".join(valor.split()), validate=True).decode("utf-8-sig")
+        dados = json.loads(valor, strict=False)
+    except (ValueError, RecursionError):
+        raise ConfiguracaoFirebaseInvalida("formato_json") from None
+    if not isinstance(dados, dict) or not dados.get("project_id"):
+        raise ConfiguracaoFirebaseInvalida("projeto_ausente")
+    chave = dados.get("private_key")
+    if isinstance(chave, str):
+        dados["private_key"] = chave.replace("\\r\\n", "\n").replace("\\n", "\n")
+    return dados
+
+
 def _carregar_credenciais():
     from firebase_admin import credentials
 
     bruto = os.getenv("FIREBASE_CREDENTIALS_JSON", "").strip()
-    if bruto:
-        if not bruto.startswith("{"):
-            bruto = base64.b64decode(bruto).decode("utf-8")
-        # strict=False tolera quebras de linha reais coladas dentro da private_key
-        return credentials.Certificate(json.loads(bruto, strict=False))
-    caminho = Path(os.getenv("GOOGLE_APPLICATION_CREDENTIALS") or "firebase_credentials.json")
-    if not caminho.is_absolute():
-        caminho = settings.BASE_DIR / caminho
-    if caminho.exists():
-        return credentials.Certificate(str(caminho))
-    raise RuntimeError(
-        "Credenciais do Firebase não encontradas. Defina FIREBASE_CREDENTIALS_JSON "
-        "ou salve a chave em firebase_credentials.json."
-    )
+    if not bruto:
+        if settings.EM_VERCEL:
+            raise ConfiguracaoFirebaseInvalida("variavel_ausente")
+        caminho = settings.BASE_DIR / (os.getenv("GOOGLE_APPLICATION_CREDENTIALS") or "firebase_credentials.json")
+        try:
+            bruto = caminho.read_text(encoding="utf-8-sig")
+        except (OSError, UnicodeError):
+            raise ConfiguracaoFirebaseInvalida("arquivo_indisponivel") from None
+    dados = _decodificar(bruto)
+    try:
+        return credentials.Certificate(dados)
+    except (ValueError, TypeError, KeyError, AttributeError):
+        raise ConfiguracaoFirebaseInvalida("certificado_invalido") from None
 
 
 def get_db():
@@ -58,8 +87,9 @@ def get_db():
                 app = firebase_admin.get_app()
             except ValueError:
                 opcoes = {"storageBucket": settings.FIREBASE_STORAGE_BUCKET} if settings.FIREBASE_STORAGE_BUCKET else None
+                credencial = _carregar_credenciais()
                 try:
-                    app = firebase_admin.initialize_app(_carregar_credenciais(), opcoes)
+                    app = firebase_admin.initialize_app(credencial, opcoes)
                 except ValueError as erro:
                     # Outro módulo pode ter criado o app padrão nesse intervalo.
                     # Se ele não existir, mantenha o erro original (credenciais etc.).

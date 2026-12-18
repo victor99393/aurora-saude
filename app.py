@@ -48,6 +48,19 @@ def cabecalhos_resposta(resposta):
 
 
 def configurar_erros(app):
+    from config.firebase_config import ConfiguracaoFirebaseInvalida
+    from google.api_core.exceptions import GoogleAPIError
+    from google.auth.exceptions import GoogleAuthError
+
+    @app.errorhandler(ConfiguracaoFirebaseInvalida)
+    @app.errorhandler(GoogleAPIError)
+    @app.errorhandler(GoogleAuthError)
+    def falha_firebase(erro):
+        motivo = str(erro) if isinstance(erro, ConfiguracaoFirebaseInvalida) else type(erro).__name__
+        app.logger.error("Firebase indisponível em %s (%s)", request.endpoint, motivo)
+        return render_template("erro.html", codigo=503, titulo="Serviço indisponível",
+                               mensagem="Não foi possível acessar o serviço. Tente novamente em instantes."), 503
+
     mensagens = {
         400: ("Requisição inválida", "Requisição inválida."),
         403: ("Acesso Negado", "Permissão insuficiente: esta área é restrita a administradores."),
