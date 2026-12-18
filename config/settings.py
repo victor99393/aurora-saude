@@ -11,11 +11,13 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-load_dotenv(BASE_DIR / ".env")
 
 # A Vercel define VERCEL=1; o Render define RENDER=true.
 EM_VERCEL = bool(os.getenv("VERCEL"))
 EM_PRODUCAO = EM_VERCEL or bool(os.getenv("RENDER"))
+
+if not EM_PRODUCAO:
+    load_dotenv(BASE_DIR / ".env")
 
 # --- Uploads -----------------------------------------------------------------
 STATIC_DIR = BASE_DIR / "static"
@@ -25,15 +27,13 @@ EXTENSOES_PERMITIDAS = {"jpg", "jpeg", "png", "webp"}
 # A Vercel recusa corpos de requisição acima de ~4,5 MB; ficamos abaixo disso.
 MAX_UPLOAD_BYTES = 4 * 1024 * 1024
 
-# Onde guardar as fotos:
-#   local     -> static/uploads/evolucao/<user_id>/<historico_id>.<ext>  (dev e Render)
-#   firestore -> bytes no Firestore, gratuito e persistente (padrão na Vercel)
-#   storage   -> Firebase Storage (exige plano Blaze)
-STORAGE_BACKEND = os.getenv("STORAGE_BACKEND", "firestore" if EM_VERCEL else "local").strip().lower()
+# Na Vercel, fotos precisam de armazenamento persistente.
+STORAGE_BACKEND = os.getenv("STORAGE_BACKEND", "").strip().lower() or "local"
+if EM_VERCEL and STORAGE_BACKEND == "local":
+    STORAGE_BACKEND = "firestore"
 if STORAGE_BACKEND not in {"local", "firestore", "storage"}:
     raise RuntimeError("STORAGE_BACKEND deve ser local, firestore ou storage.")
-if EM_VERCEL and STORAGE_BACKEND == "local":
-    raise RuntimeError("Na Vercel use STORAGE_BACKEND=firestore ou storage.")
+
 FIREBASE_STORAGE_BUCKET = os.getenv("FIREBASE_STORAGE_BUCKET", "").strip()
 
 # --- Regras de negócio ---------------------------------------------------------
